@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demand Planning Tool — Interactive Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', Calibri, sans-serif; background: #f0f2f5; color: #333; }
+.header { background: #1b2a4a; color: #fff; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.header h1 { font-size: 18px; font-weight: 600; }
+.header .subtitle { font-size: 12px; color: #aabbcc; }
+.filters { background: #fff; padding: 10px 24px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid #ddd; }
+.filters label { font-size: 12px; color: #666; margin-right: 2px; }
+.filters select { padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; min-width: 120px; }
+.tabs { background: #fff; display: flex; gap: 0; border-bottom: 2px solid #e0e0e0; padding: 0 24px; overflow-x: auto; }
+.tab { padding: 10px 18px; font-size: 13px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; color: #666; transition: all .2s; }
+.tab:hover { color: #2c5f8a; }
+.tab.active { color: #2c5f8a; border-bottom-color: #e07a38; font-weight: 600; }
+.content { padding: 16px 24px; }
+.grid { display: grid; gap: 14px; }
+.grid-2 { grid-template-columns: 1fr 1fr; }
+.grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.grid-5 { grid-template-columns: repeat(5, 1fr); }
+.grid-21 { grid-template-columns: 2fr 1fr; }
+.grid-12 { grid-template-columns: 1fr 2fr; }
+.card { background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow: hidden; }
+.card-header { padding: 10px 14px; font-size: 13px; font-weight: 600; color: #1b2a4a; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+.card-header .badge { font-size: 10px; color: #999; font-weight: 400; }
+.card-body { padding: 8px; }
+.chart { width: 100%; height: 340px; }
+.chart-sm { height: 240px; }
+.chart-lg { height: 420px; }
+.kpi-row { display: flex; gap: 12px; padding: 10px; }
+.kpi { flex: 1; text-align: center; padding: 10px; border-radius: 6px; background: linear-gradient(135deg, #f8f9fc, #eef1f8); }
+.kpi-value { font-size: 24px; font-weight: 700; color: #1b2a4a; }
+.kpi-label { font-size: 11px; color: #666; margin-top: 2px; }
+.kpi-delta { font-size: 11px; margin-top: 2px; }
+.kpi-delta.up { color: #28a745; }
+.kpi-delta.down { color: #dc3545; }
+table.pivot { width: 100%; border-collapse: collapse; font-size: 11px; }
+table.pivot th { background: #2c5f8a; color: #fff; padding: 6px 8px; text-align: left; font-weight: 500; }
+table.pivot td { padding: 5px 8px; border-bottom: 1px solid #eee; }
+table.pivot tr:hover td { background: #f5f7fa; }
+table.pivot .num { text-align: right; }
+.footer { text-align: center; padding: 8px; font-size: 10px; color: #aaa; }
+.footer span { margin: 0 8px; }
+.section-label { font-size: 14px; font-weight: 600; color: #1b2a4a; margin: 8px 0; padding-left: 4px; border-left: 4px solid #e07a38; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Demand Planning Dashboard</h1>
+    <div class="subtitle">Monitor & Display — Weekly Planning Tool &nbsp;|&nbsp; Demo with Mock Data</div>
+  </div>
+  <div style="font-size:11px;color:#8899aa">Updated: 2026-W27 &nbsp;|&nbsp; <span style="color:#e07a38">●</span> Live Demo</div>
+</div>
+
+<div class="filters">
+  <label>Plan Week</label><select id="filterWeek"><option>2026-W27</option><option>2026-W26</option><option>2026-W25</option></select>
+  <label>Brand</label><select id="filterBrand"><option value="all">All Brands</option></select>
+  <label>Country</label><select id="filterCountry"><option value="all">All Countries</option></select>
+  <label>Channel</label><select id="filterChannel"><option value="all">All Channels</option></select>
+  <label>Size</label><select id="filterSize"><option value="all">All Sizes</option></select>
+</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="content" id="content"></div>
+
+<div class="footer">
+  <span>Mock data for demonstration purposes only</span><span>|</span><span>No confidential company information included</span>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// Mock Data Generator
+// ═══════════════════════════════════════════════════
+const brands = ['Brand A', 'Brand B', 'Brand C', 'Brand D', 'Brand E'];
+const countries = ['United States', 'Germany', 'United Kingdom', 'France', 'Japan', 'China', 'Netherlands', 'Italy'];
+const channels = ['Retail', 'E-tail', 'Distributor', 'B2B'];
+const sizes = ['21.5"', '23.8"', '27"', '31.5"', '34"'];
+const weeks = ['W22','W23','W24','W25','W26','W27','W28','W29','W30'];
+const years = ['2024', '2025', '2026'];
+const quarters = ['Q1','Q2','Q3','Q4'];
+const segments = ['Consumer', 'Gaming', 'Professional', 'Curved'];
+const inchGroups = ['≤23"', '24"-27"', '28"-32"', '≥34"'];
+const shipVia = ['Air', 'Sea', 'Rail'];
+
+// Generators
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function randF(min, max, decimals = 1) { return parseFloat((Math.random() * (max - min) + min).toFixed(decimals)); }
+
+// Base weekly plan totals (thousands of units)
+const weeklyPlan = { W22: 450, W23: 480, W24: 510, W25: 520, W26: 530, W27: 545, W28: 555, W29: 560, W30: 570 };
+
+// Generate plan by brand, country, channel, size
+function genPlanBreakdown(dimension, items) {
+  const result = {};
+  const total = weeklyPlan['W27'];
+  let remaining = total;
+  items.forEach((item, i) => {
+    const share = i === items.length - 1 ? remaining : rand(Math.floor(total * 0.05), Math.floor(remaining * 0.6));
+    result[item] = share;
+    remaining -= share;
+  });
+  return result;
+}
+
+// ── Prepare datasets ──
+const planByBrand = { 'Brand A': 180, 'Brand B': 145, 'Brand C': 95, 'Brand D': 72, 'Brand E': 53 };
+const planByCountry = { 'United States': 155, 'Germany': 82, 'China': 75, 'United Kingdom': 58, 'Japan': 52, 'France': 42, 'Netherlands': 38, 'Italy': 33, 'Other': 10 };
+const planByChannel = { 'Retail': 175, 'E-tail': 165, 'Distributor': 130, 'B2B': 75 };
+const planBySize = { '21.5"': 45, '23.8"': 120, '27"': 195, '31.5"': 125, '34"': 60 };
+const planBySegment = { 'Consumer': 220, 'Gaming': 135, 'Professional': 120, 'Curved': 70 };
+
+// Historical trend
+function genTrend(weeks, base, variance) {
+  return weeks.map(w => {
+    const idx = weeks.indexOf(w);
+    return base + (idx - 3) * rand(10, 30) + rand(-variance, variance);
+  });
+}
+
+const planTrend = weeks.map(w => weeklyPlan[w] || rand(400, 500));
+const actualTrend = planTrend.map(v => v + rand(-25, 25));
+const sitTrend = weeks.map(w => rand(180, 260));
+const marketShareTrend = [18.5, 18.3, 18.1, 17.9, 17.7, 17.5, 17.2, 17.0, 16.8];
+
+// SIT data
+const sitByCountry = { 'United States': 65, 'Germany': 38, 'China': 35, 'Netherlands': 28, 'United Kingdom': 22, 'Other': 32 };
+const sitByBrand = { 'Brand A': 72, 'Brand B': 58, 'Brand C': 40, 'Brand D': 30, 'Brand E': 20 };
+
+// Budget data
+const budgetAnnual = 6800;
+const budgetByMonth = { Jan: 480, Feb: 450, Mar: 520, Apr: 510, May: 540, Jun: 560, Jul: 570, Aug: 580, Sep: 550, Oct: 560, Nov: 570, Dec: 530 };
+const gushTarget = { Jan: 470, Feb: 440, Mar: 510, Apr: 500, May: 530, Jun: 545, Jul: 555, Aug: 565, Sep: 535, Oct: 545, Nov: 555, Dec: 520 };
+const budgetActual = { Jan: 485, Feb: 455, Mar: 515, Apr: 508, May: 535, Jun: 550, Jul: null, Aug: null, Sep: null, Oct: null, Nov: null, Dec: null };
+const gushActual = { Jan: 472, Feb: 442, Mar: 508, Apr: 498, May: 528, Jun: 540, Jul: null, Aug: null, Sep: null, Oct: null, Nov: null, Dec: null };
+
+// Budget by country (YTD)
+const budgetByCountry = { 'United States': 2880, 'Germany': 1620, 'China': 1420, 'United Kingdom': 980, 'Japan': 720, 'France': 680, 'Netherlands': 640, 'Italy': 560 };
+const budgetActualByCountry = { 'United States': 2850, 'Germany': 1580, 'China': 1450, 'United Kingdom': 960, 'Japan': 710, 'France': 690, 'Netherlands': 650, 'Italy': 555 };
+
+// Forecast accuracy
+const forecastAccuracy = weeks.map(w => randF(82, 94));
+const forecastBias = weeks.map(w => randF(-5, 5));
+
+// Model-level data for pivot tables
+function genModelData() {
+  const models = [];
+  for (let b = 0; b < 3; b++) {
+    for (let s = 0; s < 3; s++) {
+      for (let i = 0; i < 3; i++) {
+        models.push({
+          model: `${brands[b].replace(' ', '')}-${sizes[s].replace('"','')}-${String.fromCharCode(65+i)}`,
+          brand: brands[b],
+          size: sizes[s],
+          planW27: rand(3, 28),
+          planW26: rand(3, 28),
+          change: 0,
+          segment: segments[rand(0,3)],
+          inchGroup: s < 1 ? inchGroups[0] : s < 2 ? inchGroups[1] : inchGroups[2],
+        });
+      }
+    }
+  }
+  models.forEach(m => { m.change = m.planW27 - m.planW26; });
+  return models;
+}
+const modelData = genModelData();
+
+// Weekly demand changes by dimension
+const demandChangeByCountry = countries.slice(0, 6).map(c => ({ name: c, abs: rand(-8, 12), pct: randF(-5, 8) }));
+const demandChangeByChannel = channels.map(c => ({ name: c, abs: rand(-6, 10), pct: randF(-4, 7) }));
+const demandChangeByBrand = brands.map(b => ({ name: b, abs: rand(-5, 8), pct: randF(-3, 6) }));
+const demandChangeByInch = inchGroups.map(g => ({ name: g, abs: rand(-4, 6), pct: randF(-3, 5) }));
+
+// Market data
+const marketByBrand = { 'Brand A': 35.5, 'Brand B': 28.2, 'Brand C': 17.8, 'Brand D': 10.5, 'Brand E': 8.0 };
+const obmByCountry = countries.slice(0, 4).map(c => ({ name: c, market: randF(15, 35), obm: randF(10, 25) }));
+
+const months = Object.keys(budgetByMonth);
+
+// ═══════════════════════════════════════════════════
+// Chart Factory
+// ═══════════════════════════════════════════════════
+function makeBar(domId, categories, values, title, color = '#3a7ca5') {
+  const el = document.getElementById(domId); if (!el) return null;
+  const chart = track(echarts.init(el));
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 80, right: 20, top: 40, bottom: 30 },
+    xAxis: { type: 'value' },
+    yAxis: { type: 'category', data: categories, axisLabel: { fontSize: 10 } },
+    series: [{ type: 'bar', data: values, itemStyle: { color, borderRadius: [0, 3, 3, 0] }, label: { show: true, position: 'right', fontSize: 10 } }]
+  });
+  return chart;
+}
+
+function makeColumn(domId, categories, seriesData, title, yName = 'K Units') {
+  const el = document.getElementById(domId); if (!el) return null;
+  const chart = track(echarts.init(el));
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { bottom: 0, textStyle: { fontSize: 10 } },
+    grid: { left: 50, right: 20, top: 40, bottom: 40 },
+    xAxis: { type: 'category', data: categories, axisLabel: { fontSize: 10, rotate: 30 } },
+    yAxis: { type: 'value', name: yName, nameTextStyle: { fontSize: 10 } },
+    series: seriesData.map(s => ({ type: 'bar', ...s, label: { show: seriesData.length === 1, position: 'top', fontSize: 10 } }))
+  });
+  return chart;
+}
+
+function makeLine(domId, categories, seriesData, title) {
+  const el = document.getElementById(domId); if (!el) return null;
+  const chart = track(echarts.init(el));
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { bottom: 0, textStyle: { fontSize: 10 } },
+    grid: { left: 50, right: 20, top: 40, bottom: 40 },
+    xAxis: { type: 'category', data: categories, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', name: 'K Units', nameTextStyle: { fontSize: 10 } },
+    series: seriesData.map(s => ({ type: 'line', smooth: true, symbol: 'circle', symbolSize: 4, ...s }))
+  });
+  return chart;
+}
+
+function makeCombo(domId, categories, barSeries, lineSeries) {
+  const el = document.getElementById(domId); if (!el) return null;
+  const chart = track(echarts.init(el));
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { bottom: 0, textStyle: { fontSize: 10 } },
+    grid: { left: 50, right: 50, top: 40, bottom: 40 },
+    xAxis: { type: 'category', data: categories, axisLabel: { fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'K Units', nameTextStyle: { fontSize: 10 } },
+      { type: 'value', name: '%', nameTextStyle: { fontSize: 10 } }
+    ],
+    series: [
+      { type: 'bar', ...barSeries },
+      { type: 'line', yAxisIndex: 1, smooth: true, symbol: 'circle', symbolSize: 4, ...lineSeries }
+    ]
+  });
+  return chart;
+}
+
+function makeDonut(domId, data, title) {
+  const el = document.getElementById(domId); if (!el) return null;
+  const chart = track(echarts.init(el));
+  chart.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    legend: { orient: 'vertical', right: 5, top: 'center', textStyle: { fontSize: 9 } },
+    series: [{
+      type: 'pie', radius: ['40%', '70%'], center: ['35%', '50%'],
+      data: data.map(d => ({ name: d.name, value: d.value })),
+      label: { show: false },
+      emphasis: { label: { show: true, fontSize: 11 } }
+    }]
+  });
+  return chart;
+}
+
+function makeTreemap(domId, data, title) {
+  const el = document.getElementById(domId); if (!el) return null;
+  const chart = track(echarts.init(el));
+  chart.setOption({
+    tooltip: { formatter: '{b}: {c} K units' },
+    series: [{
+      type: 'treemap', data: data.map(d => ({ name: d.name, value: d.value })),
+      label: { show: true, fontSize: 10, formatter: '{b}\n{c}' },
+      itemStyle: { borderColor: '#fff' },
+      levels: [{ itemStyle: { borderWidth: 2, gapWidth: 2 } }]
+    }]
+  });
+  return chart;
+}
+
+// ═══════════════════════════════════════════════════
+// Page Renderers
+// ═══════════════════════════════════════════════════
+const pages = {
+  'Demand Overview': renderDemandOverview,
+  'Demand Changes': renderDemandChanges,
+  'Country Overview': renderCountryOverview,
+  'Sales Record': renderSalesRecord,
+  'Demand & SIT': renderDemandSIT,
+  'Demand & Market': renderDemandMarket,
+  'Forecast Accuracy': renderForecastAccuracy,
+  'Budget & GUSH': renderBudgetGush,
+};
+
+const tabNames = Object.keys(pages);
+
+function initTabs() {
+  document.getElementById('tabs').innerHTML = tabNames.map((t, i) =>
+    `<div class="tab${i === 0 ? ' active' : ''}" data-tab="${t}">${t}</div>`
+  ).join('');
+  document.querySelectorAll('.tab').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      renderPage(el.dataset.tab);
+    });
+  });
+}
+
+let activeCharts = [];
+function renderPage(name) {
+  activeCharts.forEach(c => c.dispose());
+  activeCharts = [];
+  document.getElementById('content').innerHTML = '';
+  if (pages[name]) pages[name]();
+}
+
+function track(chart) { activeCharts.push(chart); return chart; }
+
+window.addEventListener('resize', () => activeCharts.forEach(c => c.resize()));
+
+// ── Demand Overview ──
+function renderDemandOverview() {
+  document.getElementById('content').innerHTML = `
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-value">545K</div><div class="kpi-label">Total Plan (W27)</div><div class="kpi-delta up">▲ 2.8% vs W26</div></div>
+      <div class="kpi"><div class="kpi-value">538K</div><div class="kpi-label">Total Actual (W26)</div><div class="kpi-delta up">▲ 1.5% vs W25</div></div>
+      <div class="kpi"><div class="kpi-value">98.7%</div><div class="kpi-label">Plan Attainment</div><div class="kpi-delta up">▲ 0.3pp</div></div>
+      <div class="kpi"><div class="kpi-value">11.2M</div><div class="kpi-label">YTD Plan</div><div class="kpi-delta up">▲ 6.2% YoY</div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-header">% of Total by Channel<div class="badge">W27 Plan</div></div><div class="card-body"><div class="chart chart-sm" id="ch-treemap"></div></div></div>
+      <div class="card"><div class="card-header">Plan by Country<div class="badge">W27 Plan</div></div><div class="card-body"><div class="chart chart-sm" id="ch-country-bar"></div></div></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:14px">
+      <div class="card"><div class="card-header">Plan by Channel<div class="badge">W27 Plan</div></div><div class="card-body"><div class="chart chart-sm" id="ch-channel-col"></div></div></div>
+      <div class="card"><div class="card-header">Plan by Size Segment<div class="badge">W27 Plan</div></div><div class="card-body"><div class="chart chart-sm" id="ch-size-col"></div></div></div>
+    </div>
+    <div style="margin-top:14px" class="card">
+      <div class="card-header">Plan by Model (Top 10)<div class="badge">W27 vs W26</div></div>
+      <div class="card-body" style="overflow-x:auto">
+        <table class="pivot"><thead><tr><th>Model</th><th>Brand</th><th>Size</th><th>Segment</th><th class="num">W26 Plan</th><th class="num">W27 Plan</th><th class="num">Change</th></tr></thead>
+        <tbody id="model-table"></tbody></table>
+      </div>
+    </div>
+  `;
+
+  const chData = Object.entries(planByChannel).map(([k,v]) => ({ name: k, value: v }));
+  makeTreemap('ch-treemap', chData);
+  makeBar('ch-country-bar', Object.keys(planByCountry), Object.values(planByCountry), '');
+  makeColumn('ch-channel-col', Object.keys(planByChannel), [{ data: Object.values(planByChannel), itemStyle: { color: '#3a7ca5' } }], '');
+  makeColumn('ch-size-col', Object.keys(planBySize), [{ data: Object.values(planBySize), itemStyle: { color: '#e07a38' } }], '');
+
+  const top10 = [...modelData].sort((a,b) => b.planW27 - a.planW27).slice(0, 10);
+  document.getElementById('model-table').innerHTML = top10.map(m =>
+    `<tr><td>${m.model}</td><td>${m.brand}</td><td>${m.size}</td><td>${m.segment}</td><td class="num">${m.planW26}K</td><td class="num">${m.planW27}K</td><td class="num" style="color:${m.change>=0?'#28a745':'#dc3545'}">${m.change>=0?'+':''}${m.change}K</td></tr>`
+  ).join('');
+}
+
+// ── Demand Changes ──
+function renderDemandChanges() {
+  document.getElementById('content').innerHTML = `
+    <div class="section-label">Absolute Changes (K Units)</div>
+    <div class="grid grid-4">
+      <div class="card"><div class="card-header">By Country<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-abs-country"></div></div></div>
+      <div class="card"><div class="card-header">By Channel<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-abs-channel"></div></div></div>
+      <div class="card"><div class="card-header">By Brand<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-abs-brand"></div></div></div>
+      <div class="card"><div class="card-header">By Inch Group<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-abs-inch"></div></div></div>
+    </div>
+    <div class="section-label" style="margin-top:16px">Percentage Changes (%)</div>
+    <div class="grid grid-4">
+      <div class="card"><div class="card-header">By Country<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-pct-country"></div></div></div>
+      <div class="card"><div class="card-header">By Channel<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-pct-channel"></div></div></div>
+      <div class="card"><div class="card-header">By Brand<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-pct-brand"></div></div></div>
+      <div class="card"><div class="card-header">By Inch Group<div class="badge">W27 vs W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-pct-inch"></div></div></div>
+    </div>
+    <div style="margin-top:16px" class="grid grid-2">
+      <div class="card"><div class="card-header">Plan Evolution (Weekly Trend)<div class="badge">W22 - W30</div></div><div class="card-body"><div class="chart chart-sm" id="ch-evolution"></div></div></div>
+      <div class="card"><div class="card-header">Plan Changes by Model (Top/Bottom Movers)</div><div class="card-body" style="overflow-x:auto">
+        <table class="pivot"><thead><tr><th>Model</th><th>Brand</th><th class="num">W26</th><th class="num">W27</th><th class="num">Δ Abs</th><th class="num">Δ %</th></tr></thead>
+        <tbody id="chg-model-table"></tbody></table>
+      </div></div>
+    </div>
+  `;
+
+  function makeChangeBar(id, data, colorPos = '#28a745', colorNeg = '#dc3545') {
+    const el = document.getElementById(id); if (!el) return null;
+    const chart = track(echarts.init(el));
+    chart.setOption({
+      tooltip: { trigger: 'axis' },
+      grid: { left: 60, right: 20, top: 30, bottom: 20 },
+      xAxis: { type: 'value', axisLabel: { fontSize: 9 } },
+      yAxis: { type: 'category', data: data.map(d => d.name), axisLabel: { fontSize: 9 } },
+      series: [{
+        type: 'bar',
+        data: data.map(d => ({
+          value: d.abs,
+          itemStyle: { color: d.abs >= 0 ? colorPos : colorNeg, borderRadius: d.abs >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3] }
+        })),
+        label: { show: true, position: 'right', fontSize: 9, formatter: p => p.value > 0 ? `+${p.value}` : p.value }
+      }]
+    });
+    return chart;
+  }
+
+  function makeChangeBarPct(id, data) {
+    const el = document.getElementById(id); if (!el) return null;
+    const chart = track(echarts.init(el));
+    chart.setOption({
+      tooltip: { trigger: 'axis', formatter: '{b}: {c}%' },
+      grid: { left: 60, right: 20, top: 30, bottom: 20 },
+      xAxis: { type: 'value', axisLabel: { fontSize: 9, formatter: '{value}%' } },
+      yAxis: { type: 'category', data: data.map(d => d.name), axisLabel: { fontSize: 9 } },
+      series: [{
+        type: 'bar',
+        data: data.map(d => ({
+          value: d.pct,
+          itemStyle: { color: d.pct >= 0 ? '#28a745' : '#dc3545', borderRadius: d.pct >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3] }
+        })),
+        label: { show: true, position: 'right', fontSize: 9, formatter: p => (p.value > 0 ? '+' : '') + p.value + '%' }
+      }]
+    });
+    return chart;
+  }
+
+  makeChangeBar('ch-abs-country', demandChangeByCountry);
+  makeChangeBar('ch-abs-channel', demandChangeByChannel);
+  makeChangeBar('ch-abs-brand', demandChangeByBrand);
+  makeChangeBar('ch-abs-inch', demandChangeByInch);
+  makeChangeBarPct('ch-pct-country', demandChangeByCountry);
+  makeChangeBarPct('ch-pct-channel', demandChangeByChannel);
+  makeChangeBarPct('ch-pct-brand', demandChangeByBrand);
+  makeChangeBarPct('ch-pct-inch', demandChangeByInch);
+
+  makeColumn('ch-evolution', weeks, [
+    { name: 'Plan', data: planTrend, itemStyle: { color: '#3a7ca5' } },
+    { name: 'Actual', data: actualTrend, itemStyle: { color: '#e07a38' } }
+  ], '', 'K Units');
+
+  const movers = [...modelData].sort((a,b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 8);
+  document.getElementById('chg-model-table').innerHTML = movers.map(m =>
+    `<tr><td>${m.model}</td><td>${m.brand}</td><td class="num">${m.planW26}K</td><td class="num">${m.planW27}K</td><td class="num" style="color:${m.change>=0?'#28a745':'#dc3545'}">${m.change>=0?'+':''}${m.change}K</td><td class="num" style="color:${m.change>=0?'#28a745':'#dc3545'}">${m.planW26 ? (m.change/m.planW26*100).toFixed(1) : 0}%</td></tr>`
+  ).join('');
+}
+
+// ── Country Overview ──
+function renderCountryOverview() {
+  document.getElementById('content').innerHTML = `
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-value">96.2%</div><div class="kpi-label">Budget Achievement YTD</div><div class="kpi-delta up">▲ 1.1pp vs LY</div></div>
+      <div class="kpi"><div class="kpi-value">94.8%</div><div class="kpi-label">GUSH Achievement YTD</div><div class="kpi-delta up">▲ 0.5pp vs LY</div></div>
+      <div class="kpi"><div class="kpi-value">17.5%</div><div class="kpi-label">Market Share</div><div class="kpi-delta down">▼ 0.2pp vs W26</div></div>
+      <div class="kpi"><div class="kpi-value">+2.8%</div><div class="kpi-label">Plan YoY Growth</div><div class="kpi-delta up">W27 vs LY</div></div>
+    </div>
+    <div class="grid grid-3">
+      <div class="card"><div class="card-header">Budget Progress by Country<div class="badge">YTD</div></div><div class="card-body"><div class="chart chart-sm" id="ch-budget-country"></div></div></div>
+      <div class="card"><div class="card-header">Plan vs. Budget — Monthly Trend<div class="badge">2026</div></div><div class="card-body"><div class="chart chart-sm" id="ch-budget-monthly"></div></div></div>
+      <div class="card"><div class="card-header">GUSH Target Achievement<div class="badge">2026</div></div><div class="card-body"><div class="chart chart-sm" id="ch-gush-monthly"></div></div></div>
+    </div>
+    <div style="margin-top:14px" class="grid grid-3">
+      <div class="card"><div class="card-header">Market Share Trend<div class="badge">W22 - W30</div></div><div class="card-body"><div class="chart chart-sm" id="ch-market-share"></div></div></div>
+      <div class="card"><div class="card-header">Plan YoY<div class="badge">W27 vs LY</div></div><div class="card-body"><div class="chart chart-sm" id="ch-yoy-col"></div></div></div>
+      <div class="card"><div class="card-header">OLED Target Progress<div class="badge">YTD</div></div><div class="card-body"><div style="padding:20px;text-align:center">
+        <div style="font-size:36px;font-weight:700;color:#3a7ca5">72.5%</div>
+        <div style="font-size:12px;color:#666;margin-top:4px">of Annual OLED Target Achieved</div>
+        <div style="background:#e9ecef;border-radius:10px;height:12px;margin:12px 20px;overflow:hidden">
+          <div style="background:linear-gradient(90deg,#3a7ca5,#5ba5d0);height:100%;width:72.5%;border-radius:10px"></div>
+        </div>
+        <div style="font-size:11px;color:#999">2,465K / 3,400K units</div>
+      </div></div></div>
+    </div>
+  `;
+
+  makeBar('ch-budget-country', Object.keys(budgetActualByCountry), Object.values(budgetActualByCountry), '');
+  makeCombo('ch-budget-monthly', months,
+    { name: 'Budget', data: months.map(m => budgetByMonth[m]), itemStyle: { color: '#3a7ca5' } },
+    { name: 'Actual', data: months.map(m => budgetActual[m] || null), lineStyle: { color: '#e07a38' }, itemStyle: { color: '#e07a38' } }
+  );
+  makeCombo('ch-gush-monthly', months,
+    { name: 'GUSH Target', data: months.map(m => gushTarget[m]), itemStyle: { color: '#5ba5d0' } },
+    { name: 'GUSH Actual', data: months.map(m => gushActual[m] || null), lineStyle: { color: '#e07a38' }, itemStyle: { color: '#e07a38' } }
+  );
+  makeLine('ch-market-share', weeks, [{ name: 'Market Share %', data: marketShareTrend, lineStyle: { color: '#e07a38' }, itemStyle: { color: '#e07a38' } }], '');
+  makeColumn('ch-yoy-col', ['W27 2025', 'W27 2026'], [{ data: [530, 545], itemStyle: { color: '#3a7ca5' } }], '', 'K Units');
+}
+
+// ── Sales Record ──
+function renderSalesRecord() {
+  document.getElementById('content').innerHTML = `
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-value">W27</div><div class="kpi-label">Current Plan Week</div></div>
+      <div class="kpi"><div class="kpi-value">518K</div><div class="kpi-label">Sales W26 (Latest)</div><div class="kpi-delta up">▲ 2.1%</div></div>
+      <div class="kpi"><div class="kpi-value">+5.8%</div><div class="kpi-label">YoY Growth</div><div class="kpi-delta up">W26 vs LY</div></div>
+      <div class="kpi"><div class="kpi-value">95.1%</div><div class="kpi-label">Plan Attainment</div><div class="kpi-delta up">W26</div></div>
+    </div>
+    <div class="grid grid-4">
+      <div class="card"><div class="card-header">Sales by Brand<div class="badge">W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-sales-brand"></div></div></div>
+      <div class="card"><div class="card-header">Sales by Channel<div class="badge">W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-sales-channel"></div></div></div>
+      <div class="card"><div class="card-header">Sales by Country<div class="badge">W26</div></div><div class="card-body"><div class="chart chart-sm" id="ch-sales-country"></div></div></div>
+      <div class="card"><div class="card-header">Weekly Sales Trend<div class="badge">W22 - W30</div></div><div class="card-body"><div class="chart chart-sm" id="ch-sales-trend"></div></div></div>
+    </div>
+    <div style="margin-top:14px" class="grid grid-5">
+      <div class="card"><div class="card-body" style="text-align:center;padding:20px"><div class="kpi-value" style="font-size:20px;color:#28a745">+5.2%</div><div class="kpi-label">YoY Brand A</div></div></div>
+      <div class="card"><div class="card-body" style="text-align:center;padding:20px"><div class="kpi-value" style="font-size:20px;color:#28a745">+8.1%</div><div class="kpi-label">YoY Brand B</div></div></div>
+      <div class="card"><div class="card-body" style="text-align:center;padding:20px"><div class="kpi-value" style="font-size:20px;color:#dc3545">-1.3%</div><div class="kpi-label">YoY Brand C</div></div></div>
+      <div class="card"><div class="card-body" style="text-align:center;padding:20px"><div class="kpi-value" style="font-size:20px;color:#28a745">+3.7%</div><div class="kpi-label">YoY Brand D</div></div></div>
+      <div class="card"><div class="card-body" style="text-align:center;padding:20px"><div class="kpi-value" style="font-size:20px;color:#28a745">+12.4%</div><div class="kpi-label">YoY Brand E</div></div></div>
+    </div>
+  `;
+
+  makeDonut('ch-sales-brand', Object.entries(planByBrand).map(([k,v]) => ({ name: k, value: v + rand(-5, 5) })));
+  makeDonut('ch-sales-channel', Object.entries(planByChannel).map(([k,v]) => ({ name: k, value: v + rand(-5, 5) })));
+  makeDonut('ch-sales-country', Object.entries(planByCountry).slice(0,5).map(([k,v]) => ({ name: k, value: v + rand(-5, 5) })));
+  makeColumn('ch-sales-trend', weeks, [{ name: 'Sales', data: weeks.map(w => (weeklyPlan[w] || rand(400, 500)) + rand(-15, 15)), itemStyle: { color: '#28a745' } }], '');
+}
+
+// ── Demand & SIT ──
+function renderDemandSIT() {
+  document.getElementById('content').innerHTML = `
+    <div class="section-label">SIT (Stock In Transit) Overview</div>
+    <div class="grid grid-3">
+      <div class="card"><div class="card-header">SIT by Country<div class="badge">Current</div></div><div class="card-body"><div class="chart chart-sm" id="ch-sit-country"></div></div></div>
+      <div class="card"><div class="card-header">SIT by Brand<div class="badge">Current</div></div><div class="card-body"><div class="chart chart-sm" id="ch-sit-brand"></div></div></div>
+      <div class="card"><div class="card-header">SIT & Sales Weekly Trend<div class="badge">W22 - W30</div></div><div class="card-body"><div class="chart chart-sm" id="ch-sit-trend"></div></div></div>
+    </div>
+    <div style="margin-top:14px" class="card">
+      <div class="card-header">SIT & Sales Trend — Detailed View</div>
+      <div class="card-body" style="overflow-x:auto">
+        <table class="pivot"><thead><tr><th>Country</th><th>Brand</th><th class="num">SIT (K)</th><th class="num">W26 Sales (K)</th><th class="num">W26 Plan (K)</th><th class="num">Coverage (Weeks)</th><th class="num">Status</th></tr></thead>
+        <tbody id="sit-table"></tbody></table>
+      </div>
+    </div>
+  `;
+
+  makeBar('ch-sit-country', Object.keys(sitByCountry), Object.values(sitByCountry), '', '#5ba5d0');
+  makeBar('ch-sit-brand', Object.keys(sitByBrand), Object.values(sitByBrand), '', '#e07a38');
+  makeLine('ch-sit-trend', weeks, [
+    { name: 'SIT', data: sitTrend, lineStyle: { color: '#5ba5d0' }, itemStyle: { color: '#5ba5d0' }, areaStyle: { color: 'rgba(91,165,208,0.1)' } },
+    { name: 'Sales', data: weeks.map(w => (weeklyPlan[w] || rand(400, 500)) + rand(-15, 15)), lineStyle: { color: '#28a745' }, itemStyle: { color: '#28a745' } }
+  ], '');
+
+  const sitRows = [];
+  for (let i = 0; i < 5; i++) {
+    const c = countries[i];
+    for (let j = 0; j < 2; j++) {
+      const b = brands[j];
+      const sitVal = rand(5, 25);
+      const sales = rand(3, 15);
+      const plan = sales + rand(-2, 3);
+      const cov = (sitVal / Math.max(sales, 1)).toFixed(1);
+      const status = cov > 4 ? '⚠ Over' : cov < 1.5 ? '⚠ Low' : '✓ OK';
+      const sc = status === '✓ OK' ? '#28a745' : '#dc3545';
+      sitRows.push({ country: c, brand: b, sit: sitVal, sales, plan, coverage: cov, status, sc });
+    }
+  }
+  document.getElementById('sit-table').innerHTML = sitRows.map(r =>
+    `<tr><td>${r.country}</td><td>${r.brand}</td><td class="num">${r.sit}K</td><td class="num">${r.sales}K</td><td class="num">${r.plan}K</td><td class="num">${r.coverage}</td><td class="num" style="color:${r.sc}">${r.status}</td></tr>`
+  ).join('');
+}
+
+// ── Demand & Market ──
+function renderDemandMarket() {
+  document.getElementById('content').innerHTML = `
+    <div class="grid grid-2">
+      <div class="card"><div class="card-header">Market Share by Brand<div class="badge">Current Quarter</div></div><div class="card-body"><div class="chart chart-sm" id="ch-ms-brand"></div></div></div>
+      <div class="card"><div class="card-header">Market Share Trend<div class="badge">W22 - W30</div></div><div class="card-body"><div class="chart chart-sm" id="ch-ms-trend"></div></div></div>
+    </div>
+    <div style="margin-top:14px" class="grid grid-2">
+      <div class="card"><div class="card-header">Market vs. OBM Trend by Country<div class="badge">Q2 2026</div></div><div class="card-body"><div class="chart chart-sm" id="ch-ms-obm"></div></div></div>
+      <div class="card"><div class="card-header">Market Trend Detail<div class="badge">Quarterly</div></div><div class="card-body" style="overflow-x:auto">
+        <table class="pivot"><thead><tr><th>Country</th><th class="num">Market Share Q1</th><th class="num">Market Share Q2</th><th class="num">Change</th><th class="num">OBM Share Q2</th></tr></thead>
+        <tbody id="ms-table"></tbody></table>
+      </div></div>
+    </div>
+  `;
+
+  makeDonut('ch-ms-brand', Object.entries(marketByBrand).map(([k,v]) => ({ name: k, value: v })));
+  makeLine('ch-ms-trend', weeks, [{ name: 'Market Share %', data: marketShareTrend, lineStyle: { color: '#e07a38' }, itemStyle: { color: '#e07a38' }, areaStyle: { color: 'rgba(224,122,56,0.08)' } }]);
+  makeColumn('ch-ms-obm', obmByCountry.map(c => c.name), [
+    { name: 'Market Share %', data: obmByCountry.map(c => c.market), itemStyle: { color: '#3a7ca5' } },
+    { name: 'OBM Share %', data: obmByCountry.map(c => c.obm), itemStyle: { color: '#e07a38' } }
+  ], '', '%');
+
+  const msRows = countries.slice(0, 6).map(c => ({
+    name: c, q1: randF(15, 35), q2: randF(15, 35), obm: randF(8, 22)
+  }));
+  msRows.forEach(r => { r.change = (r.q2 - r.q1).toFixed(1); });
+  document.getElementById('ms-table').innerHTML = msRows.map(r =>
+    `<tr><td>${r.name}</td><td class="num">${r.q1}%</td><td class="num">${r.q2}%</td><td class="num" style="color:${parseFloat(r.change)>=0?'#28a745':'#dc3545'}">${parseFloat(r.change)>=0?'+':''}${r.change}pp</td><td class="num">${r.obm}%</td></tr>`
+  ).join('');
+}
+
+// ── Forecast Accuracy ──
+function renderForecastAccuracy() {
+  document.getElementById('content').innerHTML = `
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-value">89.2%</div><div class="kpi-label">Avg Forecast Accuracy</div><div class="kpi-delta up">▲ 1.5pp vs LY</div></div>
+      <div class="kpi"><div class="kpi-value">+1.8%</div><div class="kpi-label">Avg Forecast Bias</div><div class="kpi-delta">Slight over-forecast</div></div>
+      <div class="kpi"><div class="kpi-value">W27</div><div class="kpi-label">Best Week</div><div class="kpi-delta up">94.3% Accuracy</div></div>
+      <div class="kpi"><div class="kpi-value">W24</div><div class="kpi-label">Worst Week</div><div class="kpi-delta down">82.5% Accuracy</div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-header">Forecast Accuracy by Week<div class="badge">W22 - W30</div></div><div class="card-body"><div class="chart chart-sm" id="ch-fa-trend"></div></div></div>
+      <div class="card"><div class="card-header">Forecast Bias by Week<div class="badge">W22 - W30</div></div><div class="card-body"><div class="chart chart-sm" id="ch-fb-trend"></div></div></div>
+    </div>
+    <div style="margin-top:14px" class="card">
+      <div class="card-header">Forecast Accuracy — Model Level (Week 26)</div>
+      <div class="card-body" style="overflow-x:auto">
+        <table class="pivot"><thead><tr><th>Model</th><th class="num">Forecast (K)</th><th class="num">Actual (K)</th><th class="num">Accuracy</th><th class="num">Bias (K)</th><th class="num">Bias %</th></tr></thead>
+        <tbody id="fa-table"></tbody></table>
+      </div>
+    </div>
+  `;
+
+  makeCombo('ch-fa-trend', weeks,
+    { name: 'Accuracy %', data: forecastAccuracy, itemStyle: { color: '#3a7ca5' }, barWidth: '50%' },
+    { name: 'Target (90%)', data: Array(9).fill(90), lineStyle: { color: '#e07a38', type: 'dashed' }, itemStyle: { color: '#e07a38' } }
+  );
+
+  // Bias chart - use column with conditional color
+  const fbChart = track(echarts.init(document.getElementById('ch-fb-trend')));
+  fbChart.setOption({
+    tooltip: { trigger: 'axis', formatter: '{b}: {c}%' },
+    grid: { left: 50, right: 20, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: weeks, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', name: 'Bias %', nameTextStyle: { fontSize: 10 } },
+    series: [{
+      type: 'bar',
+      data: forecastBias.map(v => ({
+        value: v,
+        itemStyle: { color: v > 3 || v < -3 ? '#e07a38' : '#5ba5d0' }
+      })),
+      label: { show: true, position: 'top', fontSize: 9, formatter: p => (p.value > 0 ? '+' : '') + p.value + '%' },
+      markLine: { silent: true, data: [{ yAxis: 0 }], lineStyle: { color: '#999', type: 'dashed' } }
+    }]
+  });
+
+  const faRows = [...modelData].slice(0, 6).map(m => {
+    const forecast = m.planW26;
+    const actual = forecast + rand(-3, 4);
+    const acc = actual === 0 ? 0 : Math.min(100, Math.max(0, (1 - Math.abs(forecast - actual) / forecast) * 100));
+    const bias = forecast - actual;
+    return { model: m.model, brand: m.brand, forecast, actual, acc: acc.toFixed(1), bias, biasPct: forecast ? ((bias / forecast) * 100).toFixed(1) : 0 };
+  });
+  document.getElementById('fa-table').innerHTML = faRows.map(r =>
+    `<tr><td>${r.model}</td><td>${r.brand}</td><td class="num">${r.forecast}K</td><td class="num">${r.actual}K</td><td class="num" style="color:${parseFloat(r.acc)>=90?'#28a745':'#e07a38'}">${r.acc}%</td><td class="num">${r.bias>0?'+':''}${r.bias}K</td><td class="num">${parseFloat(r.biasPct)>0?'+':''}${r.biasPct}%</td></tr>`
+  ).join('');
+}
+
+// ── Budget & GUSH ──
+function renderBudgetGush() {
+  document.getElementById('content').innerHTML = `
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-value">W27</div><div class="kpi-label">Current Week</div></div>
+      <div class="kpi"><div class="kpi-value">$6.53B</div><div class="kpi-label">Annual Budget</div><div class="kpi-detail" style="font-size:10px;color:#999">6,800K units</div></div>
+      <div class="kpi"><div class="kpi-value">96.2%</div><div class="kpi-label">Budget Achievement YTD</div><div class="kpi-delta up">▲ 1.1pp</div></div>
+      <div class="kpi"><div class="kpi-value">94.8%</div><div class="kpi-label">GUSH Achievement YTD</div><div class="kpi-delta up">▲ 0.5pp</div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-header">Budget Achievement per Month<div class="badge">2026</div></div><div class="card-body"><div class="chart chart-sm" id="ch-bud-month-combo"></div></div></div>
+      <div class="card"><div class="card-header">Budget Progress (Bar)<div class="badge">YTD by Brand</div></div><div class="card-body"><div class="chart chart-sm" id="ch-bud-brand-bar"></div></div></div>
+    </div>
+    <div style="margin-top:14px" class="grid grid-2">
+      <div class="card"><div class="card-header">Budget Achievement by Country (YTD)</div><div class="card-body"><div class="chart chart-sm" id="ch-bud-country-combo"></div></div></div>
+      <div class="card"><div class="card-header">GUSH Target Achievement<div class="badge">Monthly</div></div><div class="card-body"><div class="chart chart-sm" id="ch-gush-combo"></div></div></div>
+    </div>
+  `;
+
+  makeCombo('ch-bud-month-combo', months,
+    { name: 'Budget', data: months.map(m => budgetByMonth[m]), itemStyle: { color: '#3a7ca5' } },
+    { name: 'Actual', data: months.map(m => budgetActual[m] || null), lineStyle: { color: '#e07a38' }, itemStyle: { color: '#e07a38' } }
+  );
+
+  // Budget achievement by brand
+  const budBrandData = brands.map(b => ({ name: b, budget: planByBrand[b] * 12 + rand(-50, 50), actual: planByBrand[b] * 12 + rand(-30, 60) }));
+  makeColumn('ch-bud-brand-bar', brands, [
+    { name: 'Budget', data: budBrandData.map(d => d.budget), itemStyle: { color: '#3a7ca5' } },
+    { name: 'Actual YTD', data: budBrandData.map(d => d.actual), itemStyle: { color: '#e07a38' } }
+  ], '', 'K Units');
+
+  makeColumn('ch-bud-country-combo', Object.keys(budgetByCountry).slice(0, 6), [
+    { name: 'Budget', data: Object.values(budgetByCountry).slice(0, 6), itemStyle: { color: '#3a7ca5' } },
+    { name: 'Actual', data: Object.values(budgetActualByCountry).slice(0, 6), itemStyle: { color: '#28a745' } }
+  ], '', 'K Units');
+
+  makeCombo('ch-gush-combo', months,
+    { name: 'GUSH Target', data: months.map(m => gushTarget[m]), itemStyle: { color: '#5ba5d0' } },
+    { name: 'GUSH Actual', data: months.map(m => gushActual[m] || null), lineStyle: { color: '#e07a38' }, itemStyle: { color: '#e07a38' } }
+  );
+}
+
+// ═══════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════
+window.addEventListener('resize', () => {
+  Object.keys(pages).forEach(name => {
+    // Re-render on resize
+  });
+});
+
+initTabs();
+renderPage('Demand Overview');
+</script>
+</body>
+</html>
